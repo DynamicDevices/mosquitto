@@ -219,6 +219,29 @@ int connect__on_authorised(struct mosquitto *context, void *auth_data_out, uint1
 	}
 
 	if(db.config->connection_messages == true){
+#ifdef WITH_TLS
+		{
+			SSL *tls = context->ssl;
+			const char *transport = "mqtts";
+#ifdef WITH_WEBSOCKETS
+			if(context->wsi){
+				transport = "wss";
+				if(!tls){
+					tls = lws_get_ssl(context->wsi);
+				}
+			}
+#endif
+			if(tls && SSL_is_init_finished(tls)){
+				const char *group = SSL_get0_group_name(tls);
+				log__printf(NULL, MOSQ_LOG_NOTICE,
+						"TLS negotiated from %s:%d (transport=%s, tls=%s, cipher=%s, group=%s, resumed=%d).",
+						context->address, context->remote_port, transport,
+						SSL_get_version(tls), SSL_get_cipher_name(tls),
+						group ? group : "unknown", SSL_session_reused(tls));
+			}
+		}
+#endif
+
 		if(context->is_bridge){
 			if(context->username){
 				log__printf(NULL, MOSQ_LOG_NOTICE, "New bridge connected from %s:%d as %s (p%d, c%d, k%d, u'%s').",
